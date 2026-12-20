@@ -273,8 +273,13 @@ body.preview #report{display:block;width:min(210mm,calc(100vw - 24px));margin:64
     <datalist id="projectList"></datalist>
     <div class="grid">
       <label class="f">מס' דוח<input data-k="reportNo" id="reportNoInp"></label>
-      <label class="f">תאריך<input type="date" data-k="date"></label>
-      <label class="f">שעה<input type="time" data-k="time"></label>
+      <label class="f">תאריך הפיקוח<input type="date" data-k="date"></label>
+      <label class="f">שעת הפיקוח
+        <span style="display:flex;gap:6px">
+          <input type="text" data-k="time" id="timeInp" list="timeList" inputmode="numeric" dir="ltr" placeholder="לדוגמה 08:30" autocomplete="off" style="flex:1;text-align:right">
+          <button type="button" class="btn sm soft" onclick="setNow()" title="מילוי השעה הנוכחית">🕒 עכשיו</button>
+        </span>
+      </label>
       <label class="f">מס' פרויקט<input data-k="project.no"></label>
       <label class="f wide">שם הפרויקט<input data-k="project.name" list="projectList" autocomplete="off" placeholder="🔍 הקלד חלק מהשם…"></label>
       <label class="f wide">כתובת<input data-k="project.address"></label>
@@ -506,7 +511,7 @@ let state, settings = {signature:'', inspector: OFFICE.name}, contacts = null;
 
 function blankState(){
   return {
-    reportNo:'', date: today(), time: nowTime(),
+    reportNo:'', date: today(), time: '',
     project:{no:'',name:'',address:'',owner:'',contractor:'',siteEng:'',siteEngPhone:'',manager:'',managerPhone:''},
     element:{type:'',location:''},
     inspector: settings.inspector || OFFICE.name, escort:'', escortRole:'', attendees:'',
@@ -547,6 +552,23 @@ function bindFields(){
   });
   updateReportNoHint();
 }
+function setNow(){ state.time = nowTime(); $('#timeInp').value = state.time; save(); }
+/* שעה: רשימת שעות מוכנות + תיקון אוטומטי של הקלדה (830 / 8.30 / 1430 -> 08:30 / 14:30) */
+(() => {
+  const dl = document.createElement('datalist'); dl.id = 'timeList';
+  for (let h = 6; h <= 20; h++) for (const m of ['00','30']) dl.innerHTML += `<option value="${String(h).padStart(2,'0')}:${m}">`;
+  document.body.appendChild(dl);
+})();
+function normTime(v){
+  const d = String(v).replace(/[^\d]/g, '');
+  if (!d) return '';
+  let h, m;
+  if (d.length <= 2){ h = +d; m = 0; }
+  else { h = +d.slice(0, d.length - 2); m = +d.slice(-2); }
+  if (h > 23 || m > 59) return v;
+  return String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0');
+}
+$('#timeInp').addEventListener('blur', e => { const t = normTime(e.target.value); if (t !== e.target.value){ e.target.value = t; state.time = t; save(); } });
 function autoReportNo(){ return (state.date || today()).replaceAll('-','') + (state.project.no ? '-' + state.project.no : ''); }
 function updateReportNoHint(){ $('#reportNoInp').placeholder = autoReportNo() + ' (אוטומטי)'; }
 
